@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="纳甲六爻">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-180.png">
+<title>纳甲六爻排盘</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap');
+:root{--gold:#C9A96E;--gold-l:#E8D5A8;--gold-d:#8B6914;--ink:#1a1a1a;--ink-l:#555;--paper:#F5ECD7;--red:#B22222;--green:#2D6A4F;--blue:#2B4C7E;}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{font-family:'Noto Serif SC',serif;background:var(--ink);min-height:100vh;display:flex;justify-content:center;}
+.app{width:100%;max-width:520px;min-height:100vh;background:var(--paper);padding:18px 16px calc(40px + env(safe-area-inset-bottom));}
+h1{text-align:center;font-size:24px;font-weight:900;color:var(--ink);letter-spacing:6px;margin-bottom:2px;}
+.sub{text-align:center;font-size:11px;color:var(--gold-d);letter-spacing:2px;margin-bottom:14px;opacity:.6;}
+
+/* ===== 占事 / 用神 ===== */
+.ask{display:flex;gap:8px;margin-bottom:10px;}
+.ask input{flex:1;font-family:inherit;font-size:13px;padding:9px 11px;border:1px solid rgba(201,169,110,.4);border-radius:6px;background:#fff;color:var(--ink);}
+.ask input::placeholder{color:#bbb;}
+.ask select,.ctl select{font-family:inherit;font-size:12px;padding:9px 8px;border:1px solid rgba(201,169,110,.4);border-radius:6px;background:#fff;color:var(--ink);}
+
+/* ===== 设置区 ===== */
+.setbar{display:flex;justify-content:flex-end;gap:14px;margin-bottom:8px;font-size:12px;}
+.setbar a{color:var(--gold-d);cursor:pointer;border-bottom:1px dashed rgba(139,105,20,.4);}
+.ctl{background:rgba(26,26,26,.04);border:1px solid rgba(201,169,110,.25);border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:12px;}
+.ctl.hidden{display:none;}
+.ctl-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+.ctl-row:last-child{margin-bottom:0;}
+.ctl-lab{color:var(--gold-d);font-weight:600;min-width:64px;}
+.seg{display:inline-flex;border:1px solid rgba(201,169,110,.4);border-radius:6px;overflow:hidden;}
+.seg button{font-family:inherit;font-size:12px;padding:6px 14px;border:none;background:transparent;color:var(--ink-l);cursor:pointer;}
+.seg button.on{background:var(--gold);color:var(--paper);font-weight:700;}
+.ctl input[type=datetime-local]{font-family:inherit;font-size:12px;padding:6px 8px;border:1px solid rgba(201,169,110,.4);border-radius:6px;background:#fff;}
+.switch{display:inline-flex;align-items:center;gap:7px;cursor:pointer;}
+.switch .track{width:38px;height:20px;border-radius:20px;background:#ccc;position:relative;transition:.25s;}
+.switch .track::after{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.25s;}
+.switch.on .track{background:var(--green);}
+.switch.on .track::after{left:20px;}
+
+.info-panel{background:rgba(26,26,26,.04);border:1px solid rgba(201,169,110,.25);border-radius:8px;padding:13px 15px;margin-bottom:16px;font-size:12px;line-height:2.1;color:var(--ink);}
+.info-panel .lab{color:var(--gold-d);font-weight:600;}
+.info-row{display:flex;flex-wrap:wrap;gap:0 16px;}
+.info-pill{display:inline-block;background:rgba(201,169,110,.1);border:1px solid rgba(201,169,110,.2);border-radius:4px;padding:1px 8px;font-size:11px;margin:2px 2px;color:var(--ink);}
+.info-pill.em{background:rgba(178,34,34,.08);border-color:rgba(178,34,34,.15);color:var(--red);font-weight:600;}
+.tst-note{font-size:10.5px;color:var(--green);opacity:.85;}
+.tst-note.off{color:var(--ink-l);}
+
+.progress{display:flex;justify-content:center;gap:10px;margin-bottom:14px;}
+.pdot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--gold);background:transparent;transition:all .4s;}
+.pdot.done{background:var(--gold);box-shadow:0 0 6px rgba(201,169,110,.4);}
+.pdot.act{border-color:var(--red);animation:pd 1.2s ease infinite;}
+@keyframes pd{0%,100%{box-shadow:0 0 0 0 rgba(178,34,34,.3);}50%{box-shadow:0 0 0 6px rgba(178,34,34,0);}}
+
+.ylbl{text-align:center;font-size:14px;color:var(--ink);margin-bottom:14px;letter-spacing:2px;}
+.ylbl em{color:var(--red);font-weight:700;font-style:normal;}
+
+.coins{display:flex;justify-content:center;gap:16px;margin-bottom:6px;min-height:74px;align-items:center;}
+.coin{width:66px;height:66px;border-radius:50%;}
+.cf{width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;position:relative;border:3px solid var(--gold);box-shadow:inset 0 2px 4px rgba(255,255,255,.3),inset 0 -2px 4px rgba(0,0,0,.15),0 3px 8px rgba(0,0,0,.12);}
+.cf::after{content:'';position:absolute;width:18px;height:18px;border:2px solid currentColor;opacity:.3;}
+.cf.h{background:linear-gradient(145deg,#E8D5A8,#C9A96E,#A07D3A);color:var(--ink);}
+.cf.t{background:linear-gradient(145deg,#4A4A4A,#2A2A2A,#1a1a1a);color:var(--gold-l);border-color:#666;}
+.coin.w .cf{background:linear-gradient(145deg,#d4c9a8,#bfb28e);color:transparent;border-color:#c0b080;}
+.coin.w .cf::after{border-color:#b0a070;}
+.coin.sk{animation:sc .08s linear infinite;}
+@keyframes sc{0%{transform:rotate(-12deg)translateY(-3px);}25%{transform:rotate(10deg)translateY(2px);}50%{transform:rotate(-8deg)translateY(-2px);}75%{transform:rotate(14deg)translateY(3px);}100%{transform:rotate(-12deg)translateY(-3px);}}
+
+.crt{text-align:center;font-size:12px;color:var(--ink);margin-bottom:14px;min-height:16px;opacity:.6;}
+
+.btn1{display:block;margin:0 auto;padding:12px 40px;font-family:inherit;font-size:16px;font-weight:700;letter-spacing:5px;color:var(--paper);background:linear-gradient(135deg,var(--red),#8B1A1A);border:none;border-radius:6px;cursor:pointer;box-shadow:0 4px 12px rgba(178,34,34,.3);transition:all .3s;}
+.btn1:active{transform:translateY(1px);}
+.btn1:disabled{opacity:.35;cursor:not-allowed;transform:none;}
+.btn2{display:block;margin:16px auto 0;padding:8px 24px;font-family:inherit;font-size:13px;color:var(--gold-d);background:transparent;border:1.5px solid var(--gold);border-radius:4px;cursor:pointer;letter-spacing:2px;}
+.btn2:hover{background:var(--gold);color:var(--paper);}
+
+.hexm{margin:12px auto 14px;max-width:220px;}
+.yr{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:5px;opacity:0;transform:translateY(5px);transition:all .4s;}
+.yr.vis{opacity:1;transform:translateY(0);}
+.yp{font-size:10px;color:var(--gold-d);width:28px;text-align:right;opacity:.6;}
+.yl{flex:1;max-width:100px;height:9px;display:flex;gap:9px;}
+.yl .bar{flex:1;background:var(--ink);border-radius:2px;}
+.yl .gap{width:12px;}
+.yt{font-size:9px;width:38px;text-align:left;}
+.yt.d{color:var(--red);font-weight:700;}
+.yt.j{color:var(--gold-d);opacity:.5;}
+
+/* ===== 手排 ===== */
+.manual{margin:6px auto 4px;}
+.mrow{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.mrow .mp{font-size:11px;color:var(--gold-d);width:34px;text-align:right;}
+.mseg{flex:1;display:flex;gap:5px;}
+.mseg button{flex:1;font-family:inherit;font-size:11px;padding:7px 0;border:1px solid rgba(201,169,110,.4);border-radius:5px;background:#fff;color:var(--ink-l);cursor:pointer;}
+.mseg button.on{background:var(--ink);color:var(--gold-l);font-weight:700;border-color:var(--ink);}
+.mseg button.on.dong{background:var(--red);border-color:var(--red);color:#fff;}
+
+.hidden{display:none!important;}
+
+/* ===== 排盘表 ===== */
+.nj-panel{margin-top:18px;animation:fu .6s ease;}
+@keyframes fu{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+.nj-header{text-align:center;margin-bottom:10px;}
+.nj-gn{font-size:22px;font-weight:900;letter-spacing:3px;color:var(--ink);}
+.nj-gs{font-size:12px;color:var(--gold-d);margin-top:2px;}
+.nj-gg{font-size:12px;color:var(--ink-l);margin-top:4px;}
+.nj-gg em{font-style:normal;font-weight:700;color:var(--red);}
+
+.nj-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;}
+.nj-table th{background:rgba(26,26,26,.06);padding:6px 2px;font-weight:600;color:var(--ink);border:1px solid rgba(201,169,110,.2);text-align:center;font-size:10px;letter-spacing:1px;}
+.nj-table td{padding:6px 2px;border:1px solid rgba(201,169,110,.15);text-align:center;vertical-align:middle;font-size:11px;}
+.nj-table tr:nth-child(even){background:rgba(201,169,110,.04);}
+.nj-table tr.upper-lower-sep td{border-bottom:2px solid rgba(201,169,110,.3);}
+.nj-table tr.yong td{background:rgba(178,34,34,.07)!important;}
+.nj-table tr.yong td:first-child{box-shadow:inset 3px 0 0 var(--red);}
+
+.nj-yao{display:inline-flex;gap:3px;align-items:center;justify-content:center;}
+.nj-yao .b{width:18px;height:5px;background:var(--ink);border-radius:1px;}
+.nj-yao .g{width:7px;}
+.nj-yao.dong .b{background:var(--red);}
+
+.shi-ying{font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;}
+.shi{background:rgba(178,34,34,.1);color:var(--red);}
+.ying{background:rgba(45,106,79,.1);color:var(--green);}
+.yongtag{display:inline-block;font-size:9px;font-weight:700;color:#fff;background:var(--red);border-radius:3px;padding:0 4px;margin-left:3px;vertical-align:middle;}
+
+.lq{font-weight:600;white-space:nowrap;}
+.lq-xiong{color:var(--ink);}
+.lq-fu{color:var(--blue);}
+.lq-guan{color:var(--red);}
+.lq-qi{color:var(--green);}
+.lq-zi{color:#9B7B00;}
+
+.ls{font-size:10px;opacity:.8;white-space:nowrap;}
+.fs{font-size:10px;color:var(--blue);white-space:nowrap;line-height:1.4;}
+.fs .lq{font-size:10px;}
+.dm{color:var(--red);font-weight:700;font-size:10px;}
+.bc{font-size:10px;color:var(--ink-l);}
+.xk{text-decoration:line-through;opacity:.5;}
+
+.nj-foot{margin-top:14px;font-size:11px;color:var(--ink-l);line-height:2;text-align:center;}
+.nj-foot .warn{color:var(--red);font-weight:600;}
+.nj-foot .yongline{color:var(--ink);font-weight:600;}
+
+/* ===== 历史 ===== */
+.hist{margin-top:6px;border:1px solid rgba(201,169,110,.25);border-radius:8px;overflow:hidden;}
+.hist-item{padding:10px 12px;border-bottom:1px solid rgba(201,169,110,.15);font-size:12px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:baseline;}
+.hist-item:last-child{border-bottom:none;}
+.hist-item:active{background:rgba(201,169,110,.12);}
+.hist-item .ht{color:var(--ink);font-weight:600;}
+.hist-item .hg{color:var(--gold-d);}
+.hist-item .hd{color:var(--ink-l);font-size:10px;opacity:.7;}
+.hist-empty{padding:16px;text-align:center;color:var(--ink-l);font-size:12px;opacity:.6;}
+.hist-tools{display:flex;justify-content:flex-end;padding:8px 12px;}
+.hist-tools button{font-family:inherit;font-size:11px;color:var(--red);background:none;border:none;cursor:pointer;opacity:.7;}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>纳甲六爻</h1>
+<p class="sub">铜钱起卦 · 纳甲装卦 · 真太阳时</p>
+
+<!-- 占事 + 用神 -->
+<div class="ask">
+  <input id="askText" type="text" placeholder="所占何事（可留空）" autocomplete="off">
+  <select id="yongSel" onchange="applyYong()"></select>
+</div>
+
+<!-- 设置入口 -->
+<div class="setbar">
+  <a id="setToggle" onclick="toggleSet()">⚙ 设置</a>
+  <a id="histToggle" onclick="toggleHist()">📜 历史</a>
+</div>
+
+<!-- 设置面板 -->
+<div class="ctl hidden" id="ctlPanel">
+  <div class="ctl-row">
+    <span class="ctl-lab">起卦时间</span>
+    <span class="seg" id="segTime">
+      <button class="on" data-v="now" onclick="setTimeMode('now')">此刻</button>
+      <button data-v="set" onclick="setTimeMode('set')">指定</button>
+    </span>
+    <input type="datetime-local" id="dtInput" class="hidden" onchange="onTimeChange()">
+  </div>
+  <div class="ctl-row">
+    <span class="ctl-lab">真太阳时</span>
+    <span class="switch on" id="tstSwitch" onclick="toggleTST()"><span class="track"></span><span id="tstLabel">开</span></span>
+    <span class="tst-note" id="tstStatus">按所在经度 + 均时差校正</span>
+  </div>
+  <div class="ctl-row">
+    <span class="ctl-lab">起卦方式</span>
+    <span class="seg" id="segMode">
+      <button class="on" data-v="coin" onclick="setCastMode('coin')">摇铜钱</button>
+      <button data-v="hand" onclick="setCastMode('hand')">手排爻</button>
+    </span>
+  </div>
+</div>
+
+<!-- 四柱信息 -->
+<div class="info-panel" id="infoPanel">
+  <div><span class="lab">公历：</span><span id="iDate">加载中...</span></div>
+  <div class="tst-note" id="iTst"></div>
+  <div><span class="lab">四柱：</span><span id="iPillar">--</span></div>
+  <div class="info-row">
+    <span><span class="lab">月建：</span><span id="iMonth">--</span></span>
+    <span><span class="lab">日建：</span><span id="iDay">--</span></span>
+    <span><span class="lab">旬空：</span><span id="iKong">--</span></span>
+  </div>
+  <div><span class="lab">地点：</span><span id="iLoc">获取中...</span></div>
+</div>
+
+<!-- 历史面板 -->
+<div class="hist hidden" id="histPanel"></div>
+
+<!-- 摇钱区 -->
+<div id="coinMode">
+  <div class="progress" id="prog"></div>
+  <div class="ylbl" id="lbl">正在摇第 <em>一</em> 爻</div>
+  <div class="coins" id="cArea">
+    <div class="coin w"><div class="cf">字</div></div>
+    <div class="coin w"><div class="cf">字</div></div>
+    <div class="coin w"><div class="cf">字</div></div>
+  </div>
+  <div class="crt" id="cTxt"></div>
+  <button class="btn1" id="cBtn" onclick="shake()">摇 卦</button>
+  <div class="hexm" id="hexm"></div>
+</div>
+
+<!-- 手排区 -->
+<div id="handMode" class="hidden">
+  <div class="ylbl">手动排爻（自下而上）</div>
+  <div class="manual" id="manualRows"></div>
+  <button class="btn1" id="hBtn" onclick="castHand()">起 卦</button>
+</div>
+
+<div id="result"></div>
+</div>
+
+<script>
+/* ====================== 常量 ====================== */
+const TG=['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
+const DZ=['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+const WX=[4,2,0,0,2,1,1,2,3,3,2,4]; // 地支五行: 0木1火2土3金4水
+const WXN=['木','火','土','金','水'];
+const YN=['初爻','二爻','三爻','四爻','五爻','上爻'];
+const YC=['一','二','三','四','五','六'];
+const LQN=['兄弟','子孙','妻财','官鬼','父母'];
+const LSN=['青龙','朱雀','勾陈','螣蛇','白虎','玄武'];
+const LSE=['🐉','🐦','⛰️','🐍','🐅','🐢'];
+
+const BK={'111':'乾','000':'坤','100':'震','010':'坎','001':'艮','011':'巽','101':'离','110':'兑'};
+const BI={'乾':{s:'☰',e:'天'},'坤':{s:'☷',e:'地'},'震':{s:'☳',e:'雷'},'巽':{s:'☴',e:'风'},'坎':{s:'☵',e:'水'},'离':{s:'☲',e:'火'},'艮':{s:'☶',e:'山'},'兑':{s:'☱',e:'泽'}};
+
+const G6={
+'乾乾':'乾为天','坤坤':'坤为地','坎震':'水雷屯','艮坎':'山水蒙','坎乾':'水天需','乾坎':'天水讼',
+'坤坎':'地水师','坎坤':'水地比','巽乾':'风天小畜','乾兑':'天泽履','坤乾':'地天泰','乾坤':'天地否',
+'乾离':'天火同人','离乾':'火天大有','坤艮':'地山谦','震坤':'雷地豫','兑震':'泽雷随','艮巽':'山风蛊',
+'坤兑':'地泽临','巽坤':'风地观','离震':'火雷噬嗑','艮离':'山火贲','艮坤':'山地剥','坤震':'地雷复',
+'乾震':'天雷无妄','艮乾':'山天大畜','艮震':'山雷颐','兑巽':'泽风大过','坎坎':'坎为水','离离':'离为火',
+'兑艮':'泽山咸','震巽':'雷风恒','乾艮':'天山遁','震乾':'雷天大壮','离坤':'火地晋','坤离':'地火明夷',
+'巽离':'风火家人','离兑':'火泽睽','坎艮':'水山蹇','震坎':'雷水解','艮兑':'山泽损','巽震':'风雷益',
+'兑乾':'泽天夬','乾巽':'天风姤','兑坤':'泽地萃','坤巽':'地风升','兑坎':'泽水困','坎巽':'水风井',
+'兑离':'泽火革','离巽':'火风鼎','震震':'震为雷','艮艮':'艮为山','巽艮':'风山渐','震兑':'雷泽归妹',
+'震离':'雷火丰','离艮':'火山旅','巽巽':'巽为风','兑兑':'兑为泽','巽坎':'风水涣','坎兑':'水泽节',
+'巽兑':'风泽中孚','震艮':'雷山小过','坎离':'水火既济','离坎':'火水未济'};
+
+// 八宫
+const GONG={};
+[['乾',['乾为天','天风姤','天山遁','天地否','风地观','山地剥','火地晋','火天大有']],
+['坎',['坎为水','水泽节','水雷屯','水火既济','泽火革','雷火丰','地火明夷','地水师']],
+['艮',['艮为山','山火贲','山天大畜','山泽损','火泽睽','天泽履','风泽中孚','风山渐']],
+['震',['震为雷','雷地豫','雷水解','雷风恒','地风升','水风井','泽风大过','泽雷随']],
+['巽',['巽为风','风天小畜','风火家人','风雷益','天雷无妄','火雷噬嗑','山雷颐','山风蛊']],
+['离',['离为火','火山旅','火风鼎','火水未济','山水蒙','风水涣','天水讼','天火同人']],
+['坤',['坤为地','地雷复','地泽临','地天泰','雷天大壮','泽天夬','水天需','水地比']],
+['兑',['兑为泽','泽水困','泽地萃','泽山咸','水山蹇','地山谦','雷山小过','雷泽归妹']]
+].forEach(([g,l])=>l.forEach((n,i)=>GONG[n]={g,p:i+1}));
+
+const SY={1:[6,3],2:[1,4],3:[2,5],4:[3,6],5:[4,1],6:[5,2],7:[4,1],8:[3,6]};
+const GW={'乾':3,'兑':3,'离':1,'震':0,'巽':0,'坎':4,'艮':2,'坤':2};
+
+// 纳甲（内卦 / 外卦）
+const NI={'乾':[[0,0],[0,2],[0,4]],'坤':[[1,7],[1,5],[1,3]],'震':[[6,0],[6,2],[6,4]],'巽':[[7,1],[7,11],[7,9]],'坎':[[4,2],[4,4],[4,6]],'离':[[5,3],[5,1],[5,11]],'艮':[[2,4],[2,6],[2,8]],'兑':[[3,5],[3,3],[3,1]]};
+const NO={'乾':[[8,6],[8,8],[8,10]],'坤':[[9,1],[9,11],[9,9]],'震':[[6,6],[6,8],[6,10]],'巽':[[7,7],[7,5],[7,3]],'坎':[[4,8],[4,10],[4,0]],'离':[[5,9],[5,7],[5,5]],'艮':[[2,10],[2,0],[2,2]],'兑':[[3,11],[3,9],[3,7]]};
+
+/* ====================== 天文历法 ====================== */
+function jdn(y,m,d){const a=Math.floor((14-m)/12),y2=y+4800-a,m2=m+12*a-3;return d+Math.floor((153*m2+2)/5)+365*y2+Math.floor(y2/4)-Math.floor(y2/100)+Math.floor(y2/400)-32045;}
+function dayGZ(y,m,d){const j=jdn(y,m,d);const idx=((j+49)%60+60)%60;return{g:idx%10,z:idx%12,i:idx};}
+
+// 由本地年月日时分 + 时区(分,东正) → 儒略日(UT)
+function toJD(y,m,d,h,mi,tz){
+  let uth=h+mi/60-tz/60;
+  let day=d+uth/24,yy=y,mm=m;
+  if(mm<=2){yy--;mm+=12;}
+  const A=Math.floor(yy/100),B=2-A+Math.floor(A/4);
+  return Math.floor(365.25*(yy+4716))+Math.floor(30.6001*(mm+1))+day+B-1524.5;
+}
+function dateToJD(dt,tz){return toJD(dt.getFullYear(),dt.getMonth()+1,dt.getDate(),dt.getHours(),dt.getMinutes()+dt.getSeconds()/60,tz);}
+
+// 太阳视黄经(度)
+function solarLong(jd){
+  const T=(jd-2451545.0)/36525;
+  const L0=280.46646+36000.76983*T+0.0003032*T*T;
+  const M=(357.52911+35999.05029*T-0.0001537*T*T)*Math.PI/180;
+  const C=(1.914602-0.004817*T-0.000014*T*T)*Math.sin(M)+(0.019993-0.000101*T)*Math.sin(2*M)+0.000289*Math.sin(3*M);
+  const om=(125.04-1934.136*T)*Math.PI/180;
+  const lam=L0+C-0.00569-0.00478*Math.sin(om);
+  return ((lam%360)+360)%360;
+}
+// 均时差(分钟)
+function eqTime(jd){
+  const T=(jd-2451545.0)/36525;
+  const eps=(23.439291-0.0130042*T)*Math.PI/180;
+  const L0=((280.46646+36000.76983*T)%360)*Math.PI/180;
+  const e=0.016708634-0.000042037*T;
+  const M=(357.52911+35999.05029*T)*Math.PI/180;
+  const y=Math.tan(eps/2)**2;
+  const E=y*Math.sin(2*L0)-2*e*Math.sin(M)+4*e*y*Math.sin(M)*Math.cos(2*L0)-0.5*y*y*Math.sin(4*L0)-1.25*e*e*Math.sin(2*M);
+  return 4*E*180/Math.PI;
+}
+// 精确节气时刻 JD：在某年求 solarLong=targetDeg
+function termJD(year,targetDeg,tz){
+  let lo=toJD(year,1,1,0,0,tz),hi=toJD(year+1,1,2,0,0,tz);
+  for(let i=0;i<60;i++){
+    const mid=(lo+hi)/2;
+    let d=((solarLong(mid)-targetDeg)%360+540)%360-180;
+    if(d<0)lo=mid;else hi=mid;
+  }
+  return (lo+hi)/2;
+}
+// 由太阳黄经定月支（节气换月）
+function mzhiByLong(jd){
+  const lam=solarLong(jd);
+  const k=Math.floor(((((lam-315)%360)+360)%360)/30);
+  return (2+k)%12; // 寅起
+}
+// 年柱（立春换年）
+function ygzByTerm(dt,tz){
+  const Y=dt.getFullYear();
+  const jd=dateToJD(dt,tz);
+  const lichun=termJD(Y,315,tz);
+  let gy=(jd<lichun)?Y-1:Y;
+  const i=((gy-4)%60+60)%60;
+  return{g:i%10,z:i%12};
+}
+function mgan(yg,mz){const s=[2,4,6,8,0,2,4,6,8,0];return(s[yg]+((mz-2)+12)%12)%10;}
+function hzhi(h){return Math.floor(((h+1)%24)/2);}
+function hgan(dg,hz){const s=[0,2,4,6,8,0,2,4,6,8];return(s[dg]+hz)%10;}
+function xkong(di){const g0=di%10;const si=((di-g0)%12+12)%12;return[(si+10)%12,(si+11)%12];}
+
+/* ====================== 六亲 / 六神 / 伏神 ====================== */
+function getLQ(gw,lw){
+  if(gw===lw)return 0; // 兄弟
+  const prod=[1,2,3,4,0],ctrl=[2,3,4,0,1];
+  if(prod[gw]===lw)return 1; // 子孙
+  if(ctrl[gw]===lw)return 2; // 妻财
+  if(ctrl[lw]===gw)return 3; // 官鬼
+  if(prod[lw]===gw)return 4; // 父母
+  return 0;
+}
+function lqc(lq){return['lq-xiong','lq-zi','lq-qi','lq-guan','lq-fu'][lq];}
+function getLS(dg){const s=[0,0,1,1,2,3,4,4,5,5];const st=s[dg];return[0,1,2,3,4,5].map(i=>(st+i)%6);}
+
+// 伏神：本卦六亲不全者，伏于本宫首卦同爻位
+function getFu(gong,benLq){
+  const present=new Set(benLq),gw=GW[gong];
+  const nj=[];for(let i=0;i<3;i++)nj.push(NI[gong][i]);for(let i=0;i<3;i++)nj.push(NO[gong][i]);
+  const out=[];
+  for(let i=0;i<6;i++){const[g,z]=nj[i];const lq=getLQ(gw,WX[z]);out[i]=present.has(lq)?null:{g,z,lq};}
+  return out;
+}
+
+/* ====================== 装卦 ====================== */
+function buildGua(lines){
+  const lk=lines.slice(0,3).map(v=>(v===7||v===9)?'1':'0').join('');
+  const uk=lines.slice(3,6).map(v=>(v===7||v===9)?'1':'0').join('');
+  const ln=BK[lk],un=BK[uk];
+  const lo=BI[ln],up=BI[un];
+  const gn=G6[un+ln]||'未知卦';
+  const gong=GONG[gn]||{g:'乾',p:1};
+  const[shi,ying]=SY[gong.p];
+  const gw=GW[gong.g];
+  const nj=[];
+  for(let i=0;i<3;i++)nj.push(NI[ln][i]);
+  for(let i=0;i<3;i++)nj.push(NO[un][i]);
+  const lq=nj.map(([g,z])=>getLQ(gw,WX[z]));
+  const fu=getFu(gong.g,lq);
+  const di=lines.map((v,i)=>(v===6||v===9)?i:-1).filter(x=>x>=0);
+  let bi=null;
+  if(di.length){
+    const blk=lines.slice(0,3).map(v=>v===6?'1':v===9?'0':v===7?'1':'0').join('');
+    const buk=lines.slice(3,6).map(v=>v===6?'1':v===9?'0':v===7?'1':'0').join('');
+    const bln=BK[blk],bun=BK[buk];
+    const bn=G6[bun+bln]||'未知卦';
+    const bnj=[];
+    for(let i=0;i<3;i++)bnj.push(NI[bln][i]);
+    for(let i=0;i<3;i++)bnj.push(NO[bun][i]);
+    const blq=bnj.map(([g,z])=>getLQ(gw,WX[z])); // 变爻六亲随本宫
+    bi={name:bn,up:BI[bun],lo:BI[bln],nj:bnj,lq:blq};
+  }
+  return{name:gn,up,lo,gong,gw,shi,ying,nj,lq,fu,di,lines,bi};
+}
+
+/* ====================== 状态 ====================== */
+let cL=[],cC=0,cB=false,cal={};
+let curGua=null;
+let TZ=-new Date().getTimezoneOffset(); // 分,东正
+let loc={lat:null,lng:null};
+let opt={timeMode:'now',castMode:'coin',tst:true,setTime:null};
+const HKEY='najia_hist_v1';
+
+/* ====================== 用神选择 ====================== */
+const YONGSHEN=[
+ {l:'综合 / 自身',y:'shi'},
+ {l:'求财 / 财运 / 价格',y:2},
+ {l:'事业 / 求职 / 功名',y:3},
+ {l:'婚恋（我占对方·男）',y:2},
+ {l:'婚恋（我占对方·女）',y:3},
+ {l:'考试 / 文书 / 房车 / 文凭',y:4},
+ {l:'子女 / 晚辈 / 医药',y:1},
+ {l:'疾病（病症看官鬼）',y:3},
+ {l:'出行 / 行人',y:'shi'},
+ {l:'失物 / 寻物',y:2},
+ {l:'合作 / 朋友 / 同辈 / 竞争',y:0},
+];
+function initYong(){
+  const s=document.getElementById('yongSel');
+  YONGSHEN.forEach((o,i)=>{const op=document.createElement('option');op.value=i;op.textContent=o.l;s.appendChild(op);});
+}
+function applyYong(){
+  if(!curGua)return;
+  const sel=YONGSHEN[+document.getElementById('yongSel').value];
+  const rows=document.querySelectorAll('#result tr[data-pos]');
+  rows.forEach(r=>{
+    r.classList.remove('yong');
+    const lq=+r.getAttribute('data-lq'),pos=+r.getAttribute('data-pos');
+    const isShi=(pos+1===curGua.shi);
+    if(sel.y==='shi'?isShi:(lq===sel.y))r.classList.add('yong');
+  });
+  const yl=document.getElementById('yongLine');
+  if(yl)yl.textContent='用神：'+(sel.y==='shi'?'世爻':LQN[sel.y]);
+}
+
+/* ====================== 历法计算（核心） ====================== */
+function computeCal(base){
+  let corr=0,eot=eqTime(dateToJD(base,TZ)),t=base,tstOn=false;
+  if(opt.tst && loc.lng!=null){
+    const stdMer=(TZ/60)*15;
+    corr=(loc.lng-stdMer)*4+eot;
+    t=new Date(base.getTime()+corr*60000);
+    tstOn=true;
+  }
+  const Y=t.getFullYear(),M=t.getMonth()+1,D=t.getDate(),H=t.getHours(),Mi=t.getMinutes();
+  let ay=Y,am=M,ad=D;
+  if(H>=23){const n=new Date(Y,M-1,D+1);ay=n.getFullYear();am=n.getMonth()+1;ad=n.getDate();}
+  const jd=dateToJD(t,TZ);
+  const yr=ygzByTerm(t,TZ);
+  const di=dayGZ(ay,am,ad);
+  const mz=mzhiByLong(jd);
+  const mg=mgan(yr.g,mz);
+  const hz=hzhi(H);
+  const hg=hgan(di.g,hz);
+  const xk=xkong(di.i);
+  return {yr,di,mg,mz,hz,hg,xk,clock:base,tstDate:t,corr,eot,tstOn};
+}
+function baseTime(){
+  if(opt.timeMode==='set' && opt.setTime)return new Date(opt.setTime);
+  return new Date();
+}
+function refreshCal(){cal=computeCal(baseTime());renderInfo();}
+
+function renderInfo(){
+  const t=cal.tstDate;
+  const wk=['日','月','火','水','木','金','土'];
+  const y=cal.clock.getFullYear(),m=cal.clock.getMonth()+1,d=cal.clock.getDate(),h=cal.clock.getHours(),mi=cal.clock.getMinutes();
+  document.getElementById('iDate').textContent=`${y}年${m}月${d}日（${wk[cal.clock.getDay()]}） ${(h+'').padStart(2,'0')}:${(mi+'').padStart(2,'0')}`;
+  const tn=document.getElementById('iTst');
+  if(cal.tstOn){
+    const ch=t.getHours(),cm=t.getMinutes();
+    const sign=cal.corr>=0?'+':'−';
+    tn.className='tst-note';
+    tn.textContent=`真太阳时 ${(ch+'').padStart(2,'0')}:${(cm+'').padStart(2,'0')}（校正 ${sign}${Math.abs(cal.corr).toFixed(1)}分 · 均时差${cal.eot>=0?'+':'−'}${Math.abs(cal.eot).toFixed(1)}分）`;
+  }else{
+    tn.className='tst-note off';
+    tn.textContent=opt.tst?'真太阳时未启用（需定位授权）— 按钟表时间':'真太阳时已关闭 — 按钟表时间';
+  }
+  document.getElementById('iPillar').innerHTML=
+    `<span class="info-pill">${TG[cal.yr.g]}${DZ[cal.yr.z]}年</span>`+
+    `<span class="info-pill">${TG[cal.mg]}${DZ[cal.mz]}月</span>`+
+    `<span class="info-pill em">${TG[cal.di.g]}${DZ[cal.di.z]}日</span>`+
+    `<span class="info-pill">${TG[cal.hg]}${DZ[cal.hz]}时</span>`;
+  document.getElementById('iMonth').textContent=`${DZ[cal.mz]}${WXN[WX[cal.mz]]}`;
+  document.getElementById('iDay').textContent=`${DZ[cal.di.z]}${WXN[WX[cal.di.z]]}`;
+  document.getElementById('iKong').textContent=`${DZ[cal.xk[0]]}${DZ[cal.xk[1]]}`;
+}
+
+/* ====================== 定位 ====================== */
+function initLoc(){
+  if(!navigator.geolocation){document.getElementById('iLoc').textContent='浏览器不支持定位';updateTstStatus();return;}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    loc.lat=pos.coords.latitude;loc.lng=pos.coords.longitude;
+    const la=loc.lat.toFixed(4),lo=loc.lng.toFixed(4);
+    document.getElementById('iLoc').textContent=`${la}, ${lo}`;
+    updateTstStatus();
+    refreshCal(); // 拿到经度后用真太阳时重算
+    fetch(`https://nominatim.openstreetmap.org/reverse?lat=${la}&lon=${lo}&format=json&accept-language=zh`)
+      .then(r=>r.json()).then(dd=>{
+        const a=dd.address;if(!a)return;
+        const p=[a.city||a.town||a.county||'',a.state||a.province||'',a.country||''].filter(Boolean);
+        if(p.length)document.getElementById('iLoc').textContent=p.join(' ')+` (${la}, ${lo})`;
+      }).catch(()=>{});
+  },()=>{document.getElementById('iLoc').textContent='位置获取失败（请允许定位以启用真太阳时）';updateTstStatus();},{timeout:8000});
+}
+function updateTstStatus(){
+  const st=document.getElementById('tstStatus');
+  if(!opt.tst){st.textContent='已关闭';st.className='tst-note off';return;}
+  if(loc.lng!=null){st.textContent=`经度 ${loc.lng.toFixed(2)}° · 已校正`;st.className='tst-note';}
+  else{st.textContent='等待定位授权…';st.className='tst-note off';}
+}
+
+/* ====================== 设置交互 ====================== */
+function toggleSet(){document.getElementById('ctlPanel').classList.toggle('hidden');}
+function setTimeMode(v){
+  opt.timeMode=v;
+  document.querySelectorAll('#segTime button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const inp=document.getElementById('dtInput');
+  if(v==='set'){
+    inp.classList.remove('hidden');
+    if(!inp.value){const n=new Date();n.setMinutes(n.getMinutes()-n.getTimezoneOffset());inp.value=n.toISOString().slice(0,16);opt.setTime=new Date(inp.value);}
+  }else{inp.classList.add('hidden');}
+  refreshCal();
+}
+function onTimeChange(){const v=document.getElementById('dtInput').value;if(v){opt.setTime=new Date(v);refreshCal();}}
+function toggleTST(){
+  opt.tst=!opt.tst;
+  document.getElementById('tstSwitch').classList.toggle('on',opt.tst);
+  document.getElementById('tstLabel').textContent=opt.tst?'开':'关';
+  updateTstStatus();refreshCal();
+}
+function setCastMode(v){
+  opt.castMode=v;
+  document.querySelectorAll('#segMode button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.getElementById('coinMode').classList.toggle('hidden',v!=='coin');
+  document.getElementById('handMode').classList.toggle('hidden',v!=='hand');
+  document.getElementById('result').innerHTML='';curGua=null;
+  if(v==='coin')initCoins();else initHand();
+}
+
+/* ====================== 摇钱 ====================== */
+function initCoins(){
+  cL=[];cC=0;cB=false;
+  const p=document.getElementById('prog');p.innerHTML='';
+  for(let i=0;i<6;i++){const d=document.createElement('div');d.className='pdot'+(i===0?' act':'');d.id='pd'+i;p.appendChild(d);}
+  const h=document.getElementById('hexm');h.innerHTML='';
+  for(let i=5;i>=0;i--)h.innerHTML+=`<div class="yr" id="yr${i}"><span class="yp">${YN[i]}</span><div class="yl" id="yl${i}"><div class="bar"></div></div><span class="yt j" id="yt${i}"></span></div>`;
+  const b=document.getElementById('cBtn');b.classList.remove('hidden');b.disabled=false;
+  document.getElementById('lbl').innerHTML='正在摇第 <em>一</em> 爻';
+  document.getElementById('cTxt').textContent='';
+  document.getElementById('result').innerHTML='';
+  document.querySelectorAll('#cArea .coin').forEach(c=>{c.className='coin w';c.querySelector('.cf').className='cf';c.querySelector('.cf').textContent='字';});
+}
+function shake(){
+  if(cB||cC>=6)return;cB=true;
+  document.getElementById('cBtn').disabled=true;
+  document.querySelectorAll('#cArea .coin').forEach(c=>{c.classList.remove('w');c.classList.add('sk');});
+  document.getElementById('cTxt').textContent='';
+  setTimeout(()=>{
+    // 字=阳(3) 背=阴(2)：三字老阳, 三背老阴（《卜筮正宗》定法）
+    const rs=[0,0,0].map(()=>Math.random()<0.5?2:3),tot=rs.reduce((a,b)=>a+b,0);
+    document.querySelectorAll('#cArea .coin').forEach((c,i)=>{
+      c.classList.remove('sk');const f=c.querySelector('.cf');
+      f.className='cf '+(rs[i]===3?'h':'t');f.textContent=rs[i]===3?'字':'背';
+    });
+    const lb={6:'三背 ＝ 老阴 ✕（动爻）',7:'两背一字 ＝ 少阳',8:'两字一背 ＝ 少阴',9:'三字 ＝ 老阳 ○（动爻）'};
+    document.getElementById('cTxt').textContent=lb[tot];
+    cL.push(tot);
+    const line=document.getElementById('yl'+cC),tag=document.getElementById('yt'+cC);
+    document.getElementById('yr'+cC).classList.add('vis');
+    const isY=tot===7||tot===9,isD=tot===6||tot===9;
+    line.innerHTML=isY?'<div class="bar"></div>':'<div class="bar"></div><div class="gap"></div><div class="bar"></div>';
+    tag.className='yt '+(isD?'d':'j');
+    tag.textContent=isD?(tot===9?'○ 动':'✕ 动'):(isY?'少阳':'少阴');
+    document.getElementById('pd'+cC).classList.remove('act');
+    document.getElementById('pd'+cC).classList.add('done');
+    cC++;
+    if(cC<6){
+      document.getElementById('pd'+cC).classList.add('act');
+      document.getElementById('lbl').innerHTML=`正在摇第 <em>${YC[cC]}</em> 爻`;
+      document.getElementById('cBtn').disabled=false;
+    }else{
+      document.getElementById('lbl').innerHTML='<em>六爻已成</em>';
+      document.getElementById('cBtn').classList.add('hidden');
+      refreshCal();          // 锁定起卦时刻
+      renderNJ();saveHist();
+    }
+    cB=false;
+  },600+Math.random()*400);
+}
+
+/* ====================== 手排 ====================== */
+let handVals=[7,7,7,7,7,7];
+const HAND_OPT=[['老阴',6],['少阳',7],['少阴',8],['老阳',9]];
+function initHand(){
+  handVals=[7,7,7,7,7,7];
+  const box=document.getElementById('manualRows');box.innerHTML='';
+  for(let i=5;i>=0;i--){
+    let seg='';
+    HAND_OPT.forEach(([nm,v])=>{seg+=`<button data-i="${i}" data-v="${v}" class="${v===handVals[i]?'on'+((v===6||v===9)?' dong':''):''}" onclick="pickHand(${i},${v})">${nm}</button>`;});
+    box.innerHTML+=`<div class="mrow"><span class="mp">${YN[i]}</span><div class="mseg">${seg}</div></div>`;
+  }
+  document.getElementById('result').innerHTML='';
+}
+function pickHand(i,v){
+  handVals[i]=v;
+  document.querySelectorAll(`#manualRows .mseg button[data-i="${i}"]`).forEach(b=>{
+    const bv=+b.dataset.v;b.className=(bv===v?'on'+((bv===6||bv===9)?' dong':''):'');
+  });
+}
+function castHand(){
+  cL=handVals.slice();
+  refreshCal();renderNJ();saveHist();
+}
+
+/* ====================== 排盘渲染 ====================== */
+function renderNJ(){
+  const g=buildGua(cL);curGua=g;
+  const ls=getLS(cal.di.g);
+  const xk=cal.xk;
+  const pn=['','本宫卦','一世卦','二世卦','三世卦','四世卦','五世卦','游魂卦','归魂卦'];
+  const hasFu=g.fu.some(f=>f);
+  let h='<div class="nj-panel"><div class="nj-header">';
+  h+=g.bi?`<div class="nj-gn">${g.name} → ${g.bi.name}</div>`:`<div class="nj-gn">${g.name}</div>`;
+  h+=`<div class="nj-gs">${g.up.s} ${g.up.e} 上 · ${g.lo.s} ${g.lo.e} 下</div>`;
+  h+=`<div class="nj-gg">归 <em>${g.gong.g}宫</em>（${WXN[GW[g.gong.g]]}） · ${pn[g.gong.p]}</div>`;
+  h+='</div>';
+
+  h+='<table class="nj-table"><thead><tr><th>六神</th>';
+  if(hasFu)h+='<th>伏神</th>';
+  h+='<th>六亲</th><th>纳甲</th><th>爻象</th><th>世应</th>';
+  if(g.bi)h+='<th>变爻</th>';
+  h+='</tr></thead><tbody>';
+
+  for(let i=5;i>=0;i--){
+    const[ng,nz]=g.nj[i];
+    const lw=WX[nz],lq=g.lq[i];
+    const isD=g.di.includes(i),isXK=xk.includes(nz),isY=cL[i]===7||cL[i]===9;
+    const sep=(i===3)?'upper-lower-sep':'';
+    h+=`<tr class="${sep}" data-pos="${i}" data-lq="${lq}">`;
+    h+=`<td class="ls">${LSE[ls[i]]} ${LSN[ls[i]]}</td>`;
+    if(hasFu){
+      h+='<td class="fs">';
+      if(g.fu[i]){const f=g.fu[i];h+=`<span class="lq ${lqc(f.lq)}">${LQN[f.lq]}</span><br>${TG[f.g]}${DZ[f.z]}${WXN[WX[f.z]]}`;}
+      h+='</td>';
+    }
+    h+=`<td><span class="lq ${lqc(lq)}">${LQN[lq]}</span></td>`;
+    h+=`<td class="${isXK?'xk':''}">${TG[ng]}${DZ[nz]}${WXN[lw]}</td>`;
+    h+='<td>';
+    h+=isY?`<span class="nj-yao${isD?' dong':''}"><span class="b"></span></span>`:`<span class="nj-yao${isD?' dong':''}"><span class="b"></span><span class="g"></span><span class="b"></span></span>`;
+    if(isD)h+=` <span class="dm">${cL[i]===9?'○':'✕'}</span>`;
+    h+='</td><td>';
+    if(i+1===g.shi)h+='<span class="shi-ying shi">世</span>';
+    else if(i+1===g.ying)h+='<span class="shi-ying ying">应</span>';
+    h+='</td>';
+    if(g.bi){
+      h+='<td class="bc">';
+      if(isD){const[bg,bz]=g.bi.nj[i];const blq=g.bi.lq[i];const bxk=xk.includes(bz);
+        h+=`<span class="lq ${lqc(blq)}">${LQN[blq]}</span> <span class="${bxk?'xk':''}">${TG[bg]}${DZ[bz]}${WXN[WX[bz]]}</span>`;}
+      h+='</td>';
+    }
+    h+='</tr>';
+  }
+  h+='</tbody></table>';
+
+  h+='<div class="nj-foot">';
+  h+=`<div class="yongline" id="yongLine"></div>`;
+  h+=`动爻：${g.di.length?g.di.map(i=>YN[i]).join('、'):'无（静卦）'}<br>`;
+  h+=`旬空：${DZ[xk[0]]}${DZ[xk[1]]}`;
+  const kl=[];for(let i=0;i<6;i++){if(xk.includes(g.nj[i][1]))kl.push(YN[i]);}
+  if(kl.length)h+=` <span class="warn">（${kl.join('、')}空亡）</span>`;
+  if(hasFu){const fl=[];g.fu.forEach((f,i)=>{if(f)fl.push(YN[i]+'伏'+LQN[f.lq]);});h+=`<br>伏神：${fl.join('、')}`;}
+  h+='</div>';
+  h+=`<button class="btn2" onclick="resetAll()">重新起卦</button>`;
+  h+='</div>';
+  document.getElementById('result').innerHTML=h;
+  applyYong();
+}
+function resetAll(){curGua=null;refreshCal();if(opt.castMode==='coin')initCoins();else initHand();document.getElementById('result').innerHTML='';}
+
+/* ====================== 历史 ====================== */
+function loadHist(){try{return JSON.parse(localStorage.getItem(HKEY)||'[]');}catch(e){return[];}}
+function saveHist(){
+  if(!curGua)return;
+  const arr=loadHist();
+  arr.unshift({
+    ts:Date.now(),
+    topic:document.getElementById('askText').value.trim(),
+    yong:+document.getElementById('yongSel').value,
+    lines:cL.slice(),
+    name:curGua.name+(curGua.bi?(' → '+curGua.bi.name):''),
+    cal:{yr:cal.yr,di:cal.di,mg:cal.mg,mz:cal.mz,hg:cal.hg,hz:cal.hz,xk:cal.xk,
+         clock:cal.clock.getTime(),tstDate:cal.tstDate.getTime(),corr:cal.corr,eot:cal.eot,tstOn:cal.tstOn}
+  });
+  if(arr.length>60)arr.length=60;
+  localStorage.setItem(HKEY,JSON.stringify(arr));
+}
+function toggleHist(){
+  const p=document.getElementById('histPanel');
+  if(!p.classList.contains('hidden')){p.classList.add('hidden');return;}
+  renderHist();p.classList.remove('hidden');
+}
+function renderHist(){
+  const arr=loadHist(),p=document.getElementById('histPanel');
+  if(!arr.length){p.innerHTML='<div class="hist-empty">暂无记录</div>';return;}
+  let h='';
+  arr.forEach((r,idx)=>{
+    const d=new Date(r.ts);
+    const ds=`${d.getMonth()+1}/${d.getDate()} ${(d.getHours()+'').padStart(2,'0')}:${(d.getMinutes()+'').padStart(2,'0')}`;
+    h+=`<div class="hist-item" onclick="openHist(${idx})">`+
+       `<span class="ht">${r.topic?escapeH(r.topic):'（未填）'}</span>`+
+       `<span class="hg">${r.name}</span>`+
+       `<span class="hd">${ds}</span></div>`;
+  });
+  h+='<div class="hist-tools"><button onclick="clearHist()">清空历史</button></div>';
+  p.innerHTML=h;
+}
+function escapeH(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function openHist(idx){
+  const r=loadHist()[idx];if(!r)return;
+  cL=r.lines.slice();
+  const c=r.cal;
+  cal={yr:c.yr,di:c.di,mg:c.mg,mz:c.mz,hg:c.hg,hz:c.hz,xk:c.xk,
+       clock:new Date(c.clock),tstDate:new Date(c.tstDate),corr:c.corr,eot:c.eot,tstOn:c.tstOn};
+  document.getElementById('askText').value=r.topic||'';
+  document.getElementById('yongSel').value=r.yong||0;
+  renderInfo();renderNJ();
+  document.getElementById('histPanel').classList.add('hidden');
+  document.getElementById('result').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function clearHist(){if(confirm('清空全部起卦历史？')){localStorage.removeItem(HKEY);renderHist();}}
+
+/* ====================== 启动 ====================== */
+initYong();
+refreshCal();
+initLoc();
+initCoins();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>
