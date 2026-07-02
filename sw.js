@@ -1,4 +1,4 @@
-const CACHE = 'najia-v1';
+const CACHE = 'najia-v2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-180.png'];
 
 self.addEventListener('install', e => {

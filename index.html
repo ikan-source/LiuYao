@@ -78,6 +78,12 @@ h1{text-align:center;font-size:24px;font-weight:900;color:var(--ink);letter-spac
 .btn1:disabled{opacity:.35;cursor:not-allowed;transform:none;}
 .btn2{display:block;margin:16px auto 0;padding:8px 24px;font-family:inherit;font-size:13px;color:var(--gold-d);background:transparent;border:1.5px solid var(--gold);border-radius:4px;cursor:pointer;letter-spacing:2px;}
 .btn2:hover{background:var(--gold);color:var(--paper);}
+.foot-btns{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;}
+.foot-btns .btn2{margin:0;}
+.btn-exp{padding:9px 22px;font-family:inherit;font-size:13px;font-weight:700;letter-spacing:2px;color:var(--paper);background:linear-gradient(135deg,var(--ink),#333);border:1.5px solid var(--gold-d);border-radius:4px;cursor:pointer;}
+.btn-exp:active{transform:translateY(1px);}
+.toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--gold-l);font-size:13px;padding:10px 18px;border-radius:8px;border:1px solid rgba(201,169,110,.4);box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:99;max-width:90%;text-align:center;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
 .hexm{margin:12px auto 14px;max-width:220px;}
 .yr{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:5px;opacity:0;transform:translateY(5px);transition:all .4s;}
@@ -683,12 +689,83 @@ function renderNJ(){
   if(kl.length)h+=` <span class="warn">（${kl.join('、')}空亡）</span>`;
   if(hasFu){const fl=[];g.fu.forEach((f,i)=>{if(f)fl.push(YN[i]+'伏'+LQN[f.lq]);});h+=`<br>伏神：${fl.join('、')}`;}
   h+='</div>';
-  h+=`<button class="btn2" onclick="resetAll()">重新起卦</button>`;
+  h+=`<div class="foot-btns"><button class="btn-exp" onclick="copyExport()">📋 复制解卦文本</button><button class="btn2" onclick="resetAll()">重新起卦</button></div>`;
   h+='</div>';
   document.getElementById('result').innerHTML=h;
   applyYong();
 }
 function resetAll(){curGua=null;refreshCal();if(opt.castMode==='coin')initCoins();else initHand();document.getElementById('result').innerHTML='';}
+
+/* ====================== 导出解卦文本 ====================== */
+function buildExportText(){
+  if(!curGua)return'';
+  const g=curGua,c=cal,ls=getLS(c.di.g),xk=c.xk;
+  const topic=(document.getElementById('askText').value||'').trim();
+  const ysel=YONGSHEN[+document.getElementById('yongSel').value];
+  const yname=ysel.y==='shi'?'世爻':LQN[ysel.y];
+  const pn=['','本宫卦','一世卦','二世卦','三世卦','四世卦','五世卦','游魂卦','归魂卦'];
+  const gzz=(a,b)=>TG[a]+DZ[b];
+  const L=[];
+  L.push('【占事】'+(topic||'（未填，请代为判断）'));
+  L.push('【用神】'+ysel.l+' → 取'+yname);
+  L.push('');
+  L.push('【四柱】'+gzz(c.yr.g,c.yr.z)+'年 '+gzz(c.mg,c.mz)+'月 '+gzz(c.di.g,c.di.z)+'日 '+gzz(c.hg,c.hz)+'时');
+  L.push('【月建】'+DZ[c.mz]+WXN[WX[c.mz]]+'　【日建】'+DZ[c.di.z]+WXN[WX[c.di.z]]+'　【旬空】'+DZ[xk[0]]+DZ[xk[1]]);
+  const bn=g.bi?(g.name+' → '+g.bi.name):(g.name+'（六爻安静，无变卦）');
+  L.push('【本卦→变卦】'+bn+'　（归'+g.gong.g+'宫·'+WXN[GW[g.gong.g]]+'，'+pn[g.gong.p]+'）');
+  L.push('【世应】世在'+g.shi+'爻，应在'+g.ying+'爻');
+  L.push('');
+  L.push('【六爻】自上而下　格式：爻位 六神 [伏神] 六亲 纳甲五行 阴阳 动静 世应/空');
+  for(let i=5;i>=0;i--){
+    const[ng,nz]=g.nj[i];
+    const isY=cL[i]===7||cL[i]===9,isD=cL[i]===6||cL[i]===9;
+    const fu=g.fu[i]?('[伏 '+LQN[g.fu[i].lq]+gzz(g.fu[i].g,g.fu[i].z)+WXN[WX[g.fu[i].z]]+'] '):'';
+    const dong=isD?(cL[i]===9?'○老阳·动':'✕老阴·动'):(isY?'少阳·静':'少阴·静');
+    let tag=(i+1===g.shi)?'　世':(i+1===g.ying)?'　应':'';
+    if(xk.includes(nz))tag+='　旬空';
+    let bian='';
+    if(g.bi&&isD){const[bg,bz]=g.bi.nj[i];bian='　→ 变'+LQN[g.bi.lq[i]]+gzz(bg,bz)+WXN[WX[bz]];}
+    L.push(YN[i]+' '+LSN[ls[i]]+' '+fu+LQN[g.lq[i]]+' '+gzz(ng,nz)+WXN[WX[nz]]+' '+dong+tag+bian);
+  }
+  L.push('');
+  L.push('动爻：'+(g.di.length?g.di.map(i=>YN[i]).join('、'):'无（静卦）'));
+  if(g.fu.some(f=>f)){const fl=[];g.fu.forEach((f,i)=>{if(f)fl.push(YN[i]+'伏'+LQN[f.lq]+gzz(f.g,f.z)+WXN[WX[f.z]]);});L.push('伏神：'+fl.join('、'));}
+  const kl=[];for(let i=0;i<6;i++)if(xk.includes(g.nj[i][1]))kl.push(YN[i]);
+  if(kl.length)L.push('空亡：'+kl.join('、'));
+  return L.join('\n');
+}
+function copyExport(){
+  const txt=buildExportText();
+  if(!txt){showToast('尚未起卦');return;}
+  const done=()=>showToast('已复制解卦文本，粘贴给 AI 即可');
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(()=>fallbackCopy(txt,done));
+  }else fallbackCopy(txt,done);
+}
+function fallbackCopy(txt,done){
+  const ta=document.createElement('textarea');
+  ta.value=txt;ta.style.position='fixed';ta.style.left='-9999px';
+  document.body.appendChild(ta);ta.focus();ta.select();
+  let ok=false;try{ok=document.execCommand('copy');}catch(e){}
+  document.body.removeChild(ta);
+  if(ok)done();else showManual(txt);
+}
+function showManual(txt){
+  const m=document.createElement('div');
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px;';
+  m.innerHTML='<div style="background:var(--paper);border-radius:10px;max-width:420px;width:100%;padding:16px;"><div style="font-size:13px;color:var(--ink);margin-bottom:8px;font-weight:600;">长按下方文本全选复制：</div><textarea readonly style="width:100%;height:220px;font-family:monospace;font-size:12px;padding:8px;border:1px solid #ccc;border-radius:6px;"></textarea><button style="margin-top:10px;width:100%;padding:9px;font-family:inherit;font-size:14px;background:var(--ink);color:var(--gold-l);border:none;border-radius:6px;">关闭</button></div>';
+  m.querySelector('textarea').value=txt;
+  m.querySelector('button').onclick=()=>document.body.removeChild(m);
+  m.onclick=e=>{if(e.target===m)document.body.removeChild(m);};
+  document.body.appendChild(m);
+}
+let _toastT=null;
+function showToast(msg){
+  let el=document.getElementById('toast');
+  if(!el){el=document.createElement('div');el.id='toast';el.className='toast';document.body.appendChild(el);}
+  el.textContent=msg;el.classList.add('show');
+  clearTimeout(_toastT);_toastT=setTimeout(()=>el.classList.remove('show'),2200);
+}
 
 /* ====================== 历史 ====================== */
 function loadHist(){try{return JSON.parse(localStorage.getItem(HKEY)||'[]');}catch(e){return[];}}
